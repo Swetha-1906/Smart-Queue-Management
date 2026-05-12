@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: queue-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: queue-service
+  template:
+    metadata:
+      labels:
+        app: queue-service
+    spec:
+      containers:
+      - name: queue-service
+        image: queue-service:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8052
+        env:
+        - name: SPRING_DATASOURCE_URL
+          value: jdbc:mariadb://mariadb:3307/queue_db
+        - name: SPRING_DATASOURCE_USERNAME
+          value: root
+        - name: SPRING_DATASOURCE_PASSWORD
+          value: Swetha@1906
+        - name: NOTIFY_SERVICE_URL
+          value: http://notify-service:8051/notify/update
+        - name: SERVER_PORT
+          value: "8052"

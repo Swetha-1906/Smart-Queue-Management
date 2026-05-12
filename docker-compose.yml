@@ -1,0 +1,74 @@
+services:
+  hospital-mariadb:
+    image: mariadb:10.11
+    container_name: hospital-mariadb
+    environment:
+      MYSQL_ROOT_PASSWORD: Swetha@1906
+      MYSQL_DATABASE: auth_db
+    ports:
+      - "3307:3306"
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mariadb-admin", "ping", "-h", "localhost", "-pSwetha@1906"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  user-service:
+    build:
+      context: ./auth
+      dockerfile: Dockerfile
+    image: user-service:latest
+    container_name: user-service
+    ports:
+      - "8050:8050"
+    depends_on:
+      hospital-mariadb:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mariadb://hospital-mariadb:3306/auth_db
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: Swetha@1906
+      SERVER_PORT: 8050
+
+  queue-service:
+    build:
+      context: ./hosque/hosque
+      dockerfile: Dockerfile
+    image: queue-service:latest
+    container_name: queue-service
+    ports:
+      - "8052:8052"
+    depends_on:
+      hospital-mariadb:
+        condition: service_healthy
+      notify-service:
+        condition: service_started
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mariadb://hospital-mariadb:3306/queue_db
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: Swetha@1906
+      NOTIFY_SERVICE_URL: http://notify-service:8051/notify/update
+      SERVER_PORT: 8052
+
+  notify-service:
+    build:
+      context: ./hosnotify
+      dockerfile: Dockerfile
+    image: notify-service:latest
+    container_name: notify-service
+    ports:
+      - "8051:8051"
+    depends_on:
+      hospital-mariadb:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mariadb://hospital-mariadb:3306/notify_db
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: Swetha@1906
+      SERVER_PORT: 8051
+
+volumes:
+  mariadb_data:

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Patient Triage — Hospital Queue</title>
+<style>
+  /* Same CSS as register.html */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+  .card { background: white; border-radius: 16px; padding: 40px; width: 100%; max-width: 460px; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+  .logo { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
+  .logo-icon { width: 40px; height: 40px; background: #e53e3e; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; font-size: 20px; font-weight: bold; }
+  .logo-text { font-size: 18px; font-weight: 600; color: #1a202c; }
+  .logo-sub  { font-size: 12px; color: #718096; }
+  h2 { font-size: 22px; font-weight: 600; color: #1a202c; margin-bottom: 6px; text-align: center; }
+  .subtitle { font-size: 14px; color: #718096; margin-bottom: 24px; text-align: center; }
+  .form-group { margin-bottom: 16px; }
+  label { display: block; font-size: 13px; font-weight: 500; color: #4a5568; margin-bottom: 6px; }
+  input[type="number"], textarea { width: 100%; padding: 10px 14px; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 14px; color: #1a202c; outline: none; }
+  input:focus, textarea:focus { border-color: #e53e3e; }
+  button { width: 100%; padding: 12px; background: #e53e3e; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+  button:hover { background: #c53030; }
+  .msg { padding: 12px 16px; border-radius: 8px; font-size: 14px; margin-bottom: 16px; display: none; text-align: center; }
+  .msg.error   { background: #fff5f5; color: #c53030; border: 1px solid #fed7d7; }
+  .msg.success { background: #f0fff4; color: #276749; border: 1px solid #c6f6d5; }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="logo">
+    <div class="logo-icon">H</div>
+    <div>
+      <div class="logo-text">Hospital Queue</div>
+      <div class="logo-sub">Smart Patient Management</div>
+    </div>
+  </div>
+
+  <h2>Patient Details</h2>
+  <p class="subtitle">Fill your details to get a priority token</p>
+
+  <div class="msg" id="msg"></div>
+
+  <div class="form-group">
+    <label>Age</label>
+    <input type="number" id="age" placeholder="Enter your age">
+  </div>
+
+  <div class="form-group">
+    <label>Chief Complaint</label>
+    <textarea id="complaint" rows="2" placeholder="e.g., Chest pain, breathing difficulty"></textarea>
+  </div>
+
+  <div class="form-group">
+    <label>Symptoms</label>
+    <div>
+      <label><input type="checkbox" value="Fever"> Fever</label>
+      <label><input type="checkbox" value="Bleeding"> Bleeding</label>
+      <label><input type="checkbox" value="Unconscious"> Unconscious</label>
+      <label><input type="checkbox" value="Chest Pain"> Chest Pain</label>
+      <label><input type="checkbox" value="Breathing Difficulty"> Breathing Difficulty</label>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label>Vitals (Optional)</label>
+    <input type="text" id="bp" placeholder="BP e.g., 120/80">
+    <input type="text" id="spo2" placeholder="SpO2 e.g., 98%">
+    <input type="text" id="hr" placeholder="Heart Rate e.g., 80 bpm">
+  </div>
+
+  <button id="generateBtn">Generate Token</button>
+</div>
+
+<script>
+const queuePort = window.location.port === '30001' ? '30002' : '8052';
+const QUEUE_BASE = `${window.location.protocol}//${window.location.hostname}:${queuePort}/api/queue`;
+const msg = document.getElementById('msg');
+
+document.getElementById('generateBtn').addEventListener('click', async () => {
+  const patientId = localStorage.getItem('patientId'); 
+  if (!patientId) {
+    msg.textContent = 'You are not logged in. Please login first.';
+    msg.style.display = 'block';
+    return;
+  }
+
+  const age = parseInt(document.getElementById('age').value);
+  const complaint = document.getElementById('complaint').value.trim();
+  const symptoms = Array.from(document.querySelectorAll('input[type=checkbox]:checked')).map(i => i.value);
+  const bp = document.getElementById('bp').value;
+  const spo2 = document.getElementById('spo2').value;
+  const hr = document.getElementById('hr').value;
+
+  if (!age || age <= 0 || !complaint) {
+    msg.textContent = 'Please enter a valid Age and Chief Complaint.';
+    msg.style.display = 'block';
+    return;
+  }
+
+  msg.textContent = 'Generating Token...';
+  msg.style.display = 'block';
+
+  try {
+    const res = await fetch(`${QUEUE_BASE}/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ patientId, age, complaint, symptoms, bp, spo2, hr })
+    });
+
+    const raw = await res.text();
+    let data = null;
+    try {
+      data = JSON.parse(raw);
+    } catch (err) {
+      throw new Error(`Unexpected server response (status ${res.status}): ${raw}`);
+    }
+
+    if (res.ok && data && data.success) {
+      localStorage.setItem('currentToken', data.tokenNumber);
+      localStorage.setItem('currentPriority', data.priority);
+      window.location.href = 'token-info.html';
+    } else {
+      msg.textContent = 'Error: ' + (data && data.message ? data.message : `Request failed (status ${res.status})`);
+      msg.style.display = 'block';
+    }
+  } catch (err) {
+    msg.textContent = err.message || 'Server error. Please try again.';
+    msg.style.display = 'block';
+    console.error(err);
+  }
+});
+</script>
+</body>
+</html>

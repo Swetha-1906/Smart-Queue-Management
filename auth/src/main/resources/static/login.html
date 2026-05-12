@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login — Hospital Queue</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f4f8;
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .card {
+      background: white; border-radius: 16px;
+      padding: 40px; width: 100%; max-width: 420px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+    }
+
+    .logo { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
+    .logo-icon {
+      width: 40px; height: 40px; background: #e53e3e;
+      border-radius: 10px; display: flex; align-items: center;
+      justify-content: center; color: white; font-size: 20px; font-weight: bold;
+    }
+    .logo-text { font-size: 18px; font-weight: 600; color: #1a202c; }
+    .logo-sub  { font-size: 12px; color: #718096; }
+
+    h2 { font-size: 22px; font-weight: 600; color: #1a202c; margin-bottom: 6px; }
+    .subtitle { font-size: 14px; color: #718096; margin-bottom: 24px; }
+
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-size: 13px; font-weight: 500; color: #4a5568; margin-bottom: 6px; }
+
+    input {
+      width: 100%; padding: 10px 14px;
+      border: 1.5px solid #e2e8f0; border-radius: 8px;
+      font-size: 14px; color: #1a202c;
+      transition: border-color 0.2s; outline: none;
+    }
+
+    input:focus { border-color: #e53e3e; }
+
+    .btn {
+      width: 100%; padding: 12px; background: #e53e3e;
+      color: white; border: none; border-radius: 8px;
+      font-size: 15px; font-weight: 600; cursor: pointer;
+      transition: background 0.2s; margin-top: 6px;
+    }
+
+    .btn:hover { background: #c53030; }
+    .btn:disabled { background: #fc8181; cursor: not-allowed; }
+
+    .msg { padding: 12px 16px; border-radius: 8px; font-size: 14px; margin-bottom: 16px; display: none; }
+    .msg.error   { background: #fff5f5; color: #c53030; border: 1px solid #fed7d7; }
+    .msg.success { background: #f0fff4; color: #276749; border: 1px solid #c6f6d5; }
+
+    .register-link { text-align: center; margin-top: 20px; font-size: 14px; color: #718096; }
+    .register-link a { color: #e53e3e; text-decoration: none; font-weight: 500; }
+
+    .spinner {
+      display: inline-block; width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-top-color: white; border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle; margin-right: 6px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <div class="logo">
+    <div class="logo-icon">H</div>
+    <div>
+      <div class="logo-text">Hospital Queue</div>
+      <div class="logo-sub">Smart Patient Management</div>
+    </div>
+  </div>
+
+  <h2>Welcome Back</h2>
+  <p class="subtitle">Login to access your queue token</p>
+
+  <div class="msg" id="msg"></div>
+
+  <form id="loginForm">
+    <div class="form-group">
+      <label>Email Address</label>
+      <input type="email" id="email" placeholder="you@example.com" required>
+    </div>
+
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="password" placeholder="Your password" required>
+    </div>
+
+    <button type="submit" class="btn" id="submitBtn">Login</button>
+  </form>
+
+  <div class="register-link">
+    New patient? <a href="register.html">Register here</a>
+  </div>
+</div>
+
+<script>
+const AUTH_BASE  = window.location.origin + '/api/auth';
+
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const btn = document.getElementById('submitBtn');
+    const msg = document.getElementById('msg');
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Logging in...';
+    msg.style.display = 'none';
+
+    const payload = {
+      email:    document.getElementById('email').value.trim(),
+      password: document.getElementById('password').value
+    };
+
+    try {
+      const res = await fetch(`${AUTH_BASE}/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      // Read raw response first so we can show helpful errors for non-JSON responses
+      const raw = await res.text();
+      let data = null;
+      try {
+        data = JSON.parse(raw);
+      } catch (err) {
+        // Not JSON — show raw text for easier debugging
+        throw new Error(`Unexpected server response (status ${res.status}): ${raw}`);
+      }
+
+      if (res.ok && data && data.success) {
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('patientId', data.patientId);
+        localStorage.setItem('name', data.name);
+        localStorage.setItem('role', data.role);
+
+        msg.className = 'msg success';
+        msg.textContent = data.message || 'Login successful!';
+        msg.style.display = 'block';
+
+        // Redirect based on role
+        setTimeout(() => {
+          if (data.role === 'ADMIN' || data.role === 'DOCTOR') {
+            window.location.href = 'admin-dashboard.html';
+          } else {
+            window.location.href = 'generate-token.html';
+          }
+        }, 900);
+
+      } else {
+        // Show server-provided message when available
+        msg.className = 'msg error';
+        msg.textContent = data && data.message ? data.message : `Login failed (status ${res.status})`;
+        msg.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = 'Login';
+      }
+    } catch (err) {
+      // Provide more diagnostic output for the developer in the page and console
+      console.error('Login error:', err);
+      msg.className = 'msg error';
+      msg.textContent = err.message || 'Server error. Please try again.';
+      msg.style.display = 'block';
+      btn.disabled = false;
+      btn.textContent = 'Login';
+    }
+  });
+</script>
+
+</body>
+</html>

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard — Hospital Queue</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; min-height: 100vh; }
+  .container { max-width: 900px; margin: 40px auto; padding: 20px; background: white; border-radius: 16px; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+  h2 { text-align: center; margin-bottom: 20px; color: #1a202c; }
+  table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+  th, td { padding: 12px; border-bottom: 1px solid #e2e8f0; text-align: center; }
+  th { background: #e53e3e; color: white; border-radius: 8px; }
+  button { padding: 6px 12px; background: #e53e3e; color: white; border: none; border-radius: 8px; cursor: pointer; }
+  button:hover { background: #c53030; }
+  .msg { text-align: center; margin-top: 12px; padding: 10px; border-radius: 8px; display: none; }
+  .msg.success { background: #f0fff4; color: #276749; border: 1px solid #c6f6d5; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h2>Admin Dashboard — Pending Tokens</h2>
+  <div class="msg" id="msg"></div>
+  <table id="tokenTable">
+    <thead>
+      <tr>
+        <th>Token Number</th>
+        <th>Patient ID</th>
+        <th>Priority</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      <!-- Tokens will be inserted here dynamically -->
+    </tbody>
+  </table>
+</div>
+
+<script>
+const queuePort = window.location.port === '30001' ? '30002' : '8052';
+const QUEUE_BASE = `${window.location.protocol}//${window.location.hostname}:${queuePort}/api/queue`;
+const tableBody = document.querySelector('#tokenTable tbody');
+const msg = document.getElementById('msg');
+
+async function loadTokens() {
+  try {
+    const res = await fetch(`${QUEUE_BASE}/pending`);
+    const tokens = await res.json();
+
+    if (!Array.isArray(tokens)) throw new Error("Invalid server response");
+
+    tableBody.innerHTML = '';
+    tokens.forEach(token => {
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td>${token.tokenNumber}</td>
+        <td>${token.patientId}</td>
+        <td>${token.priority}</td>
+        <td><button onclick="completeToken(${token.tokenNumber})">Complete</button></td>
+      `;
+      tableBody.appendChild(row);
+    });
+  } catch (err) {
+    msg.textContent = 'Error fetching tokens: ' + err.message;
+    msg.className = 'msg error';
+    msg.style.display = 'block';
+  }
+}
+
+async function completeToken(tokenNumber) {
+  try {
+    const res = await fetch(`${QUEUE_BASE}/complete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tokenNumber })
+    });
+    const data = await res.json();
+    if (data.success) {
+      msg.textContent = `Token ${tokenNumber} completed.`;
+      msg.className = 'msg success';
+      msg.style.display = 'block';
+      loadTokens();
+    }
+  } catch (err) {
+    msg.textContent = 'Error completing token: ' + err.message;
+    msg.className = 'msg error';
+    msg.style.display = 'block';
+  }
+}
+
+loadTokens();
+setInterval(loadTokens, 5000);
+</script>
+</body>
+</html>

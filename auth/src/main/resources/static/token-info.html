@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Your Token — Hospital Queue</title>
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+font-family: 'Segoe UI', sans-serif;
+background: #f0f4f8;
+min-height: 100vh;
+display: flex;
+align-items: center;
+justify-content: center;
+}
+
+.card {
+background: white;
+border-radius: 16px;
+padding: 40px;
+width: 100%;
+max-width: 460px;
+box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+text-align: center;
+}
+
+.logo {
+display: flex;
+align-items: center;
+gap: 10px;
+margin-bottom: 28px;
+justify-content: center;
+}
+
+.logo-icon {
+width: 40px;
+height: 40px;
+background: #e53e3e;
+border-radius: 10px;
+display: flex;
+align-items: center;
+justify-content: center;
+color: white;
+font-size: 20px;
+font-weight: bold;
+}
+
+.logo-text {
+font-size: 18px;
+font-weight: 600;
+color: #1a202c;
+}
+
+.logo-sub {
+font-size: 12px;
+color: #718096;
+}
+
+h2 {
+font-size: 22px;
+font-weight: 600;
+color: #1a202c;
+margin-bottom: 6px;
+}
+
+.subtitle {
+font-size: 14px;
+color: #718096;
+margin-bottom: 24px;
+}
+
+.token-info {
+font-size: 18px;
+margin: 16px 0;
+}
+
+.notification {
+font-size: 16px;
+margin-top: 16px;
+color: #e53e3e;
+font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+
+<div class="logo">
+<div class="logo-icon">H</div>
+<div>
+<div class="logo-text">Hospital Queue</div>
+<div class="logo-sub">Smart Patient Management</div>
+</div>
+</div>
+
+<h2>Your Token Details</h2>
+
+<p class="subtitle">
+We will notify you when your turn is near
+</p>
+
+<div class="token-info">
+
+<p>
+Token Number:
+<span id="tokenNumber"></span>
+</p>
+
+<p>
+Priority:
+<span id="priority"></span>
+</p>
+
+</div>
+
+<div class="notification" id="notification"></div>
+
+</div>
+
+<script>
+
+const queuePort = window.location.port === '30001' ? '30002' : '8052';
+const QUEUE_BASE = `${window.location.protocol}//${window.location.hostname}:${queuePort}/api/queue`;
+const tokenNumber =
+parseInt(localStorage.getItem("currentToken"));
+
+const priority =
+localStorage.getItem("currentPriority");
+
+document.getElementById("tokenNumber")
+.textContent = tokenNumber;
+
+document.getElementById("priority")
+.textContent = priority;
+
+const notificationEl =
+document.getElementById("notification");
+
+
+async function checkQueue()
+{
+
+try
+{
+
+const res =
+await fetch(`${QUEUE_BASE}/pending`);
+
+const tokens =
+await res.json();
+
+
+if(!tokens || tokens.length===0)
+{
+notificationEl.textContent =
+"✅ Consultation completed.";
+
+return;
+}
+
+// find my current position dynamically
+
+const myIndex =
+tokens.findIndex(
+t => t.tokenNumber == tokenNumber
+);
+
+
+// already served
+
+if(myIndex === -1)
+{
+
+notificationEl.textContent =
+"✅ Consultation completed.";
+
+return;
+
+}
+
+
+// POSITION 0 → CONSULTING
+
+if(myIndex === 0)
+{
+
+notificationEl.textContent =
+"👨‍⚕️ You are being consulted now.";
+
+return;
+
+}
+
+
+// POSITION 1 → NEXT
+
+if(myIndex === 1)
+{
+
+notificationEl.textContent =
+"🚨 You are next. Please be ready.";
+
+return;
+
+}
+
+
+// POSITION 2 OR 3 → APPROACHING
+
+if(myIndex === 2 || myIndex === 3)
+{
+
+notificationEl.textContent =
+"🔔 Your turn is approaching soon.";
+
+return;
+
+}
+
+
+// OTHERWISE WAITING
+
+notificationEl.textContent =
+"⌛ Please wait. Queue is moving.";
+
+}
+catch(err)
+{
+
+console.log(
+"Queue fetch error:",
+err
+);
+
+}
+
+}
+
+
+// refresh every 5 seconds
+
+setInterval(
+checkQueue,
+5000
+);
+
+
+// run immediately once
+
+checkQueue();
+
+</script>
+
+</body>
+</html>
